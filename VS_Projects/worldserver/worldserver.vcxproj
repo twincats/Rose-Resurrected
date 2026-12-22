@@ -235,4 +235,15 @@
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
+  <ItemGroup>
+    <ClCompile Include="..\src\World_Server\Arena.cpp" />
+    <ClCompile Include="..\src\World_Server\DungeonManager.cpp" />
+    <ClCompile Include="..\src\World_Server\PlayerBot.cpp" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ClInclude Include="..\src\World_Server\Arena.h" />
+    <ClInclude Include="..\src\World_Server\DungeonManager.h" />
+    <ClInclude Include="..\src\World_Server\PlayerBot.h" />
+  </ItemGroup>
 </Project>
