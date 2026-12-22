@@ -24,6 +24,12 @@
 #include "PlayerBot.h"
 #include "Arena.h"
 #include "DungeonManager.h"
+#ifdef _WIN32
+#include <string.h>
+#ifndef strcasecmp
+#define strcasecmp _stricmp
+#endif
+#endif
 
 struct GMLocationMapping {
     const char* key;
@@ -1558,7 +1564,9 @@ bool CWorldServer::pakGMCommand( CPlayer* thisclient, CPacket* P )
                 char* pType = strtok(NULL, " ");
                 char* countStr = strtok(NULL, " ");
                 int count = countStr ? atoi(countStr) : 20;
-                if (!pType) pType = "hp";
+
+                char defaultPotionType[] = "hp";
+                if (!pType) pType = defaultPotionType;
 
                 bool brewed = false;
                 for (UINT i = 0; i < party->Members.size(); i++)
@@ -1584,7 +1592,9 @@ bool CWorldServer::pakGMCommand( CPlayer* thisclient, CPacket* P )
                 char* aType = strtok(NULL, " ");
                 char* countStr = strtok(NULL, " ");
                 int count = countStr ? atoi(countStr) : 500;
-                if (!aType) aType = "arrows";
+
+                char defaultAmmoType[] = "arrows";
+                if (!aType) aType = defaultAmmoType;
 
                 bool forged = false;
                 for (UINT i = 0; i < party->Members.size(); i++)
