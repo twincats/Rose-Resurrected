@@ -118,16 +118,22 @@ jobs:
           msbuild -version
 
       # Compile server executables
-      - name: Build Release Win32
+      - name: Build Release x86
         run: |
           Set-Location $env:ROSE_SRC
+
+          $outDir = Join-Path $env:ROSE_SRC "VS_Projects\Server.Run.2"
+          New-Item -ItemType Directory -Force -Path $outDir
+
+          $outDir = "$outDir\"
 
           msbuild VS_Projects/servers.sln `
             /m `
             /t:Rebuild `
             /p:Configuration=Release `
-            /p:Platform=Win32 `
+            /p:Platform=x86 `
             /p:PlatformToolset=v143 `
+            "/p:OutDir=$outDir" `
             /verbosity:minimal `
             /nologo
 
