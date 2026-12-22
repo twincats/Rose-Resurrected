@@ -6,6 +6,14 @@
 #include <cstring>
 #include <cstdio>
 #include <algorithm>
+#ifdef _WIN32
+#include <string.h>
+
+#ifndef strcasecmp
+#define strcasecmp _stricmp
+#endif
+
+#endif
 
 // -------------------------------------------------------------
 // Authentic Player Name Pool
