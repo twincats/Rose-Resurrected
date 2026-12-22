@@ -1,0 +1,183 @@
+
+name: Build Rose Resurrected Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'VS_Projects/**'
+      - '.github/workflows/build-windows.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    name: Windows Release Build
+    runs-on: windows-2022
+    timeout-minutes: 60
+
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      # Prepare a case-sensitive source directory
+      - name: Prepare filesystem
+        run: |
+          $src = Join-Path $env:RUNNER_TEMP "rose-source"
+
+          New-Item -ItemType Directory -Path $src -Force
+
+          fsutil file setCaseSensitiveInfo "$src" enable
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "Failed to enable NTFS case sensitivity."
+          }
+
+          "ROSE_SRC=$src" >> $env:GITHUB_ENV
+
+      # Fetch source without premature checkout
+      - name: Checkout repository
+        run: |
+          Set-Location $env:ROSE_SRC
+
+          git init
+          git config core.ignorecase false
+          git config core.autocrlf true
+
+          git remote add origin "https://github.com/$env:GITHUB_REPOSITORY.git"
+
+          git fetch --depth=1 origin $env:GITHUB_SHA
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "Git fetch failed."
+          }
+
+          $directories = @(
+            "VS_Projects",
+            "VS_Projects/src",
+            "VS_Projects/src/Char_Server",
+            "VS_Projects/src/World_Server"
+          )
+
+          foreach ($directory in $directories) {
+            New-Item -ItemType Directory -Path $directory -Force
+
+            fsutil file setCaseSensitiveInfo "$directory" enable
+
+            if ($LASTEXITCODE -ne 0) {
+              throw "Case sensitivity failed: $directory"
+            }
+          }
+
+          git checkout --detach FETCH_HEAD
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "Git checkout failed."
+          }
+
+      # Verify source integrity
+      - name: Verify source code
+        run: |
+          Set-Location $env:ROSE_SRC
+
+          git status
+
+          $changes = git status --porcelain
+
+          if ($changes) {
+            throw "Working tree is not clean."
+          }
+
+          Get-ChildItem VS_Projects/src -Directory
+
+          Write-Host "Source verification successful."
+
+      # Configure MSBuild
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      # Verify original compiler toolset
+      - name: Verify MSVC v142
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+
+          $vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.v142.x86.x64 -property installationPath
+
+          if (-not $vsPath) {
+            throw "MSVC v142 toolset is not installed."
+          }
+
+          Write-Host "Visual Studio: $vsPath"
+
+          Get-ChildItem "$vsPath\VC\Tools\MSVC"
+
+          msbuild -version
+
+      # Compile server executables
+      - name: Build Release Win32
+        run: |
+          Set-Location $env:ROSE_SRC
+
+          msbuild VS_Projects/servers.sln `
+            /m `
+            /t:Rebuild `
+            /p:Configuration=Release `
+            /p:Platform=Win32 `
+            /p:PlatformToolset=v142 `
+            /verbosity:minimal `
+            /nologo
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "MSBuild compilation failed."
+          }
+
+      # Collect executable and runtime libraries
+      - name: Package binaries
+        run: |
+          $output = Join-Path $env:ROSE_SRC "VS_Projects/Server.Run.2"
+          $dist = Join-Path $env:GITHUB_WORKSPACE "dist"
+
+          New-Item -ItemType Directory -Force -Path $dist
+
+          if (-not (Test-Path $output)) {
+            throw "Build output directory not found."
+          }
+
+          $executables = @(Get-ChildItem $output -Filter "*.exe" -File)
+
+          if ($executables.Count -lt 3) {
+            throw "Expected at least three server executables."
+          }
+
+          $executables | Copy-Item -Destination $dist
+
+          Get-ChildItem $output -Filter "*.dll" -File |
+            Copy-Item -Destination $dist
+
+          Write-Host "Packaged files:"
+          Get-ChildItem $dist
+
+      # Generate SHA256 checksums
+      - name: Generate checksums
+        run: |
+          $dist = Join-Path $env:GITHUB_WORKSPACE "dist"
+
+          Get-ChildItem $dist -File |
+            Get-FileHash -Algorithm SHA256 |
+            ForEach-Object {
+              "$($_.Hash)  $(Split-Path $_.Path -Leaf)"
+            } |
+            Set-Content "$dist/SHA256SUMS.txt"
+
+      # Upload compiled binaries
+      - name: Upload Windows binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: Rose-Resurrected-Windows-x86
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
