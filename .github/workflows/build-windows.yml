@@ -119,6 +119,49 @@ jobs:
 
       # Compile server executables
 
+
+      - name: Verify native dependencies
+        run: |
+          $root = Join-Path $env:ROSE_SRC "VS_Projects"
+
+          $dependencies = @(
+            "$root\3rd_party\pthread\include\pthread.h",
+            "$root\3rd_party\pthread\lib\x86\pthreadVC2.lib",
+            "$root\3rd_party\mysql\include\mysql.h",
+            "$root\3rd_party\mysql\lib\libmysql.lib",
+            "$root\3rd_party\mysql\lib\libmysql.dll"
+          )
+
+          foreach ($file in $dependencies) {
+            Write-Host "Checking: $file"
+
+            if (!(Test-Path $file)) {
+              throw "Missing dependency: $file"
+            }
+
+            Get-Item $file | Select-Object FullName, Length
+          }
+
+          Write-Host "All native dependencies are available."
+
+      - name: Verify project library paths
+        run: |
+          $root = Join-Path $env:ROSE_SRC "VS_Projects"
+
+          $paths = @(
+            "$root\3rd_party\pthread\lib\x86",
+            "$root\3rd_party\mysql\lib"
+          )
+
+          foreach ($path in $paths) {
+            if (!(Test-Path $path)) {
+              throw "Library directory not found: $path"
+            }
+
+            Write-Host "Available library directory: $path"
+            Get-ChildItem $path -Filter "*.lib"
+          }
+
       - name: Build Release x86
         run: |
           Set-Location $env:ROSE_SRC
@@ -138,14 +181,23 @@ jobs:
             /p:Platform=x86 `
             /p:PlatformToolset=v143 `
             "/p:OutDir=$outDir" `
-            /verbosity:minimal `
-            /nologo
+            /verbosity:diagnostic `
+            /nologo `
+            "/flp:logfile=$env:RUNNER_TEMP\rose-msbuild.log;verbosity=diagnostic"
 
           if ($LASTEXITCODE -ne 0) {
             throw "MSBuild compilation failed."
           }
 
-
+      - name: Upload diagnostic log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Rose-MSBuild-Diagnostic
+          path: ${{ runner.temp }}/rose-msbuild.log
+          if-no-files-found: warn
+          retention-days: 7
+          
       # Collect executable and runtime libraries
       - name: Package binaries
         run: |
