@@ -246,4 +246,11 @@
     <ClInclude Include="..\src\World_Server\DungeonManager.h" />
     <ClInclude Include="..\src\World_Server\PlayerBot.h" />
   </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\src\World_Server\VendingCatalog.cpp" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ClInclude Include="..\src\World_Server\VendingCatalog.h" />
+  </ItemGroup>
 </Project>
