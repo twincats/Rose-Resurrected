@@ -118,9 +118,13 @@ jobs:
           msbuild -version
 
       # Compile server executables
+
       - name: Build Release x86
         run: |
           Set-Location $env:ROSE_SRC
+
+          # Compatibility definitions for MSVC
+          $env:CL = "/DHAVE_STRUCT_TIMESPEC /D_CRT_SECURE_NO_WARNINGS"
 
           $outDir = Join-Path $env:ROSE_SRC "VS_Projects\Server.Run.2"
           New-Item -ItemType Directory -Force -Path $outDir
@@ -140,6 +144,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             throw "MSBuild compilation failed."
           }
+
 
       # Collect executable and runtime libraries
       - name: Package binaries
