@@ -101,14 +101,14 @@ jobs:
         uses: microsoft/setup-msbuild@v2
 
       # Verify original compiler toolset
-      - name: Verify MSVC v142
+      - name: Verify MSVC v143
         run: |
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 
-          $vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.v142.x86.x64 -property installationPath
+          $vsPath = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
 
           if (-not $vsPath) {
-            throw "MSVC v142 toolset is not installed."
+            throw "MSVC v143 toolset is not installed."
           }
 
           Write-Host "Visual Studio: $vsPath"
@@ -127,7 +127,7 @@ jobs:
             /t:Rebuild `
             /p:Configuration=Release `
             /p:Platform=Win32 `
-            /p:PlatformToolset=v142 `
+            /p:PlatformToolset=v143 `
             /verbosity:minimal `
             /nologo
 
